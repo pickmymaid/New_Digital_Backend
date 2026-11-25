@@ -1,9 +1,6 @@
-const { unlink } = require("fs");
 const { addCommentToBlog, checkSlugExists, deleteBlog, deleteCommentId, editBlog, getAllBlogsForAdmin, getAllBlogsPaginated, getBlogById, getComments, likeBlog, saveBlog } = require("../queries/blog.queries");
 const messages = require("../utils/constants/messages");
 const { uploadimage } = require("../utils/fileUpload/fileUpload");
-const path = require('path');
-const appModule = require("../app");
 const { slugify } = require("../utils/slugify.utils");
 
 /**
@@ -18,9 +15,19 @@ const { slugify } = require("../utils/slugify.utils");
 const createBlogService = (blogData, thumbnail) => {
     return new Promise(async (resolve, reject) => {
         try{
-            if (!blogData.slug) {
-                return reject("Slug is required");
+            // Slugs go straight into URLs (/blog/:slug, /id/:id, /edit/:id), so a
+            // stray "/" or space makes the post unreachable.
+            const slug = slugify(blogData.slug || blogData.title || '');
+            if (!slug) {
+                return reject({ status: 'BAD_REQUEST', message: "Slug is required" });
             }
+            if (!thumbnail) {
+                return reject({ status: 'BAD_REQUEST', message: "Thumbnail is required" });
+            }
+            if (await checkSlugExists(slug)) {
+                return reject({ status: 'CONFLICT', message: `A blog post with the slug "${slug}" already exists` });
+            }
+            blogData.slug = slug;
             thumbnail = await uploadimage(thumbnail);
             blogData = {
                 ...blogData,
@@ -35,7 +42,7 @@ const createBlogService = (blogData, thumbnail) => {
         }catch (error){
             console.log(error);
 
-            return reject(error)
+            return reject({ status: 'INTERNAL_SERVER_ERROR', message: error?.message || String(error) })
         }
     })
 }
@@ -54,18 +61,26 @@ const createBlogService = (blogData, thumbnail) => {
 const editBlogService = (blogData,slug, thumbnailFile) => {
     return new Promise(async (resolve, reject) => {
         try{
+            if (blogData.slug !== undefined) {
+                const newSlug = slugify(blogData.slug);
+                if (!newSlug) {
+                    return reject({ status: 'BAD_REQUEST', message: "Slug is required" });
+                }
+                if (newSlug !== slug && await checkSlugExists(newSlug)) {
+                    return reject({ status: 'CONFLICT', message: `A blog post with the slug "${newSlug}" already exists` });
+                }
+                blogData.slug = newSlug;
+            }
             thumbnailFile = thumbnailFile && await uploadimage(thumbnailFile);
-            await editBlog(slug,blogData,thumbnailFile);
-            if(thumbnailFile){
-                unlink(`${appModule.rootDir.replace(/\/src$/, '')}/public/uploads/${blogData.thumbnail.replace("images/", "")}`, (err) => {
-                    console.log(err);
-                })
+            const result = await editBlog(slug,blogData,thumbnailFile);
+            if (!result.matchedCount) {
+                return reject({ status: 'NOT_FOUND', message: "Blog post not found" });
             }
             return resolve({
                 message: messages.success.SUBMIT
             })
         }catch(error){
-            return reject(error.message)
+            return reject({ status: 'INTERNAL_SERVER_ERROR', message: error.message })
         }
     })
 }

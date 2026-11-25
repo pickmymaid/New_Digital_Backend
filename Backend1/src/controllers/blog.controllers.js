@@ -19,14 +19,10 @@ const createBlogController = (req, res) => {
     const {body} = req;
     const thumbnail = (req?.files)?.thumbnail
 
-    if (!body?.slug) {
-        return responseHandler(res,'BAD_REQUEST',null,{message: 'Slug is required'})
-    }
-
     createBlogService(body,thumbnail).then((data) => {
         responseHandler(res,'CREATED',{slug: data?.slug},{message: data.message})
     }).catch((error) => {
-        responseHandler(res,'INTERNAL_SERVER_ERROR',null,{message: error})
+        responseHandler(res, error?.status || 'INTERNAL_SERVER_ERROR', null, {message: error?.message || String(error)})
     })
 }
 
@@ -40,7 +36,7 @@ const editBlogController = (req, res) => {
             responseHandler(res,'OK',null,{message: data.message})
         })
         .catch((error) => {
-            responseHandler(res,'INTERNAL_SERVER_ERROR')
+            responseHandler(res, error?.status || 'INTERNAL_SERVER_ERROR', null, {message: error?.message || String(error)})
         })
 }
 
