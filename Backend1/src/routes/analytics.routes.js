@@ -1,5 +1,6 @@
 const express = require('express');
 const { emailClickCapture, getCategoryAnalyticsDataController, saveCategoryForAnalyticsController } = require('../controllers/analytics.controllers');
+const { recordVisit } = require('../controllers/traffic.controller');
 const { validateJwtToken } = require('../middleware/jwtValidator');
 const { roleValidator } = require('../middleware/roleValidator');
 
@@ -105,5 +106,41 @@ router.get('/category-analytics',validateJwtToken, roleValidator(['SA']), getCat
  *               $ref: '#/components/schemas/SuccessResponse'
  */
 router.post('/email-click-capture', emailClickCapture)
+
+/**
+ * @openapi
+ * /api/v1/analytics/visit:
+ *   post:
+ *     tags: [Traffic & Security]
+ *     summary: Website visit beacon (public, sent by the website's VisitTracker)
+ *     description: >
+ *       Records the visitor's IP (taken server-side, never from the body), traffic source and
+ *       Google Ads click data. `visit` starts a session; `pageview` adds a page to it.
+ *       Replies 204 immediately; capture errors are only logged. Rate-limited to 120/min per IP.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [type, visitorId, sessionId, path]
+ *             properties:
+ *               type: { type: string, enum: [visit, pageview] }
+ *               visitorId: { type: string, example: 3f2b8c1e-6f4a-4a7e-9d2c-1b2a3c4d5e6f }
+ *               sessionId: { type: string, example: s_3f2b8c1e6f4a4a7e9d2c1b2a3c4d5e6f }
+ *               path: { type: string, example: /filipino-maid-in-dubai }
+ *               landingPage: { type: string }
+ *               referrer: { type: string, example: 'https://www.google.com/' }
+ *               params:
+ *                 type: object
+ *                 description: Landing-page query params (gclid, gbraid, wbraid, utm_*, pmm_adgroup, pmm_match, pmm_network, pmm_device)
+ *                 example: { gclid: Cj0KCQiA, utm_source: google, utm_medium: cpc, utm_campaign: '21934567890', utm_term: maid in dubai }
+ *     responses:
+ *       204: { description: Accepted }
+ *       400: { description: Invalid event }
+ *       403: { description: The IP is blocked }
+ *       429: { description: Too many events from this IP }
+ */
+router.post('/visit', recordVisit)
 
 module.exports = router;

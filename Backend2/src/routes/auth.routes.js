@@ -54,12 +54,28 @@ router.post('/customer/register', validator(CustomerRegisterSchema), createCusto
  *   post:
  *     tags: [Auth V1]
  *     summary: Verify registration OTP and create the customer account
+ *     description: >
+ *       On success the registration IP (taken server-side) and the optional `tracking` context are
+ *       saved for Traffic & Security (source, Google Ads campaign, same-IP flags). A missing or
+ *       malformed `tracking` value never fails the request.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/CustomerVerifyOtpRequest'
+ *             type: object
+ *             required: [email, otp]
+ *             properties:
+ *               email: { type: string, format: email }
+ *               otp: { type: string, pattern: '^\d{6}$', example: '123456' }
+ *               tracking:
+ *                 type: object
+ *                 description: Sent by the website (getTrackingPayload). First/last touch hold the landing query params (gclid, utm_*, pmm_*), referrer and landing page.
+ *                 properties:
+ *                   visitorId: { type: string }
+ *                   sessionId: { type: string }
+ *                   firstTouch: { type: object, nullable: true, properties: { params: { type: object }, referrer: { type: string }, landingPage: { type: string }, at: { type: string, format: date-time } } }
+ *                   lastTouch: { type: object, nullable: true, properties: { params: { type: object }, referrer: { type: string }, landingPage: { type: string }, at: { type: string, format: date-time } } }
  *     responses:
  *       201:
  *         description: Customer account created successfully

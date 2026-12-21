@@ -34,8 +34,29 @@ helm install cert-manager jetstack/cert-manager \
   --namespace cert-manager --create-namespace --set installCRDs=true
 
 helm install ingress-nginx ingress-nginx/ingress-nginx \
-  --namespace ingress-nginx --create-namespace
+  --namespace ingress-nginx --create-namespace \
+  -f k8s/ingress-nginx-values.yaml
 ```
+
+### Real client IPs (required for Traffic & Security)
+
+Visitor tracking, Google Ads click-fraud detection and IP blocking all need the
+visitor's real IP. The DigitalOcean Load Balancer only passes it on with PROXY
+protocol, enabled by `k8s/ingress-nginx-values.yaml`. On an existing cluster:
+```
+helm upgrade ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx \
+  --reuse-values -f k8s/ingress-nginx-values.yaml
+```
+This switches the LB and the controller together (expect a few seconds of
+failed requests while the LB reconfigures — do it in a quiet hour). Then open
+the admin panel → Traffic Overview: the "Your IP" chip must show your public
+IP. If it still shows `10.x`/`172.x`, the LB annotation did not apply
+(`kubectl get svc -n ingress-nginx ingress-nginx-controller -o yaml`).
+
+Backends read the IP with Express `trust proxy` = `TRUST_PROXY_HOPS` (default
+1 = ingress-nginx). Only raise it if another proxy is added in front (e.g.
+Cloudflare proxying `api.pickmymaid.com` → 2); a value higher than the real
+number of proxies lets clients fake their IP with an `X-Forwarded-For` header.
 
 Also required for `k8s/04-hpa.yaml` to actually work — DOKS does not
 ship this by default:

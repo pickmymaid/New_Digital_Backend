@@ -24,6 +24,16 @@ const httpStatus = {
     statusCode: 401,
     message: 'Unauthorized user!'
   },
+  FORBIDDEN: {
+    status: 'Forbidden',
+    statusCode: 403,
+    message: 'Access denied!'
+  },
+  TOO_MANY_REQUESTS: {
+    status: 'Too Many Requests',
+    statusCode: 429,
+    message: 'Too many requests, slow down!'
+  },
   NOT_FOUND: {
     status: 'Not Found',
     statusCode: 404,

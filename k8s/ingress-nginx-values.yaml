@@ -1,0 +1,21 @@
+# Helm values for the ingress-nginx controller: pass the visitor's real IP to the backends.
+#
+# Without this, the DigitalOcean Load Balancer hides the client address and every request
+# reaches Backend1/Backend2 from a 10.x node IP — Traffic & Security would see one "visitor"
+# and an IP block could never match anyone. With PROXY protocol the LB tells ingress-nginx the
+# real client IP; ingress-nginx puts it in X-Forwarded-For (overwriting anything the client
+# sent, so it cannot be spoofed) and Express reads it with `trust proxy` = 1.
+#
+# Apply (both halves together, or all traffic fails while only one side speaks PROXY protocol):
+#   helm upgrade ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx \
+#     --reuse-values -f k8s/ingress-nginx-values.yaml
+# Verify: Admin panel → Traffic & Security → "Your IP" must show your public IP, not 10.x.
+controller:
+  config:
+    use-proxy-protocol: "true"
+  service:
+    annotations:
+      service.beta.kubernetes.io/do-loadbalancer-enable-proxy-protocol: "true"
+      # Pods that call https://api.pickmymaid.com from inside the cluster (cert-manager's
+      # HTTP-01 self-check) would otherwise bypass the LB and break on PROXY protocol.
+      service.beta.kubernetes.io/do-loadbalancer-hostname: "api.pickmymaid.com"

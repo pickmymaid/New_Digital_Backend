@@ -3,6 +3,8 @@ const passport = require('passport');
 const { responseHandler } = require("../../utils/responseHandler/responseHandler");
 const { getCustomerWithEmail } = require("../../queries/user.queries");
 const { logErrorWithSource } = require("../../config/logger");
+const { getClientIp } = require("../../utils/traffic/ip");
+const { recordLogin } = require("../../services/trafficCapture.service");
 
 const router = express.Router();
 
@@ -52,6 +54,8 @@ router.get('/google/redirect', passport.authenticate('google', {
     session: true,
   }), (req, res) => {
     if(req.user){
+        recordLogin({ customerId: req.user._id, ip: getClientIp(req), path: '/api/v2/auth/google' })
+            .catch((error) => console.error('Login tracking failed:', error.message))
         const redirectUrl = req.session.redirectUrl || process.env.BASE_URL;
         delete req.session.redirectUrl;
         res.redirect(redirectUrl);
@@ -215,6 +219,8 @@ router.post('/local',(req,res,next) => {
                 logErrorWithSource(loginErr, {error_user: user})
                 return responseHandler(res, 'INTERNAL_SERVER_ERROR', null, {message: 'Something went wrong, please try again!'})
             }
+            recordLogin({ customerId: user?._id, ip: getClientIp(req), path: '/api/v2/auth/local' })
+                .catch((error) => console.error('Login tracking failed:', error.message))
             return responseHandler(res, 'OK', user, {message: "Logged in successfully!", redirect: req.query?.redirect})
         })
     })(req,res,next)

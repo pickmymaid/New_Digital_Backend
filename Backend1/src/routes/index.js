@@ -7,8 +7,12 @@ const maidsV2Routes = require('./v2/maids.routes');
 const analyticsRoutes = require('./analytics.routes');
 const testRoutes = require('./test.routes');
 const skillRoutes = require('./skill.routes');
+const { trafficRoutes, ipBlockRoutes, auditLogRoutes } = require('./traffic.routes');
 
 module.exports = {
+  trafficRoutes,
+  ipBlockRoutes,
+  auditLogRoutes,
   adminRoutes,
   jobRoutes,
   jobFrontendRoutes,

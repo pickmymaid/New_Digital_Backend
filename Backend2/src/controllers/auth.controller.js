@@ -1,6 +1,9 @@
 const { responseHandler } = require("../utils/responseHandler/responseHandler");
 const { adminLoginService, adminLogoutService, adminSignupService, createCustomerService, verifyCustomerOtpService, customerForgetPasswordService, customerLoginService, customerResetPasswordService } = require("../services/auth.service");
 const messages = require("../utils/constants/messages");
+const jwt = require("jsonwebtoken");
+const { getClientIp } = require("../utils/traffic/ip");
+const { recordRegistration, recordLogin } = require("../services/trafficCapture.service");
 const responseMessages = require("../utils/constants/responseMessages");
 const { validateJwtToken } = require("../utils/validateJWT/validateJWT");
 
@@ -33,6 +36,14 @@ const createCustomerController = (req, res) => {
 const verifyCustomerOtpController = (req, res) => {
   const { email, otp } = req.body;
   verifyCustomerOtpService(email, otp).then((data) => {
+    // Traffic & Security: link the new account to its IP, visitor history and campaign.
+    // Fire-and-forget: a tracking failure must never fail the registration.
+    recordRegistration({
+      customer: { user_id: data.user._id, email: data.user.email, first_name: data.user.first_name },
+      ip: getClientIp(req),
+      userAgent: req.headers['user-agent'],
+      tracking: req.body.tracking,
+    }).catch((error) => console.error('Registration tracking failed:', error.message));
     req.logIn(data.user, (err) => {
       if (err) {
         return responseHandler(res, 'INTERNAL_SERVER_ERROR', null, { message: 'Something went wrong, please try again!' })
@@ -59,6 +70,9 @@ const verifyCustomerOtpController = (req, res) => {
 const customerLoginController = (req, res) => {
   const credential = req.body;
   customerLoginService(credential).then((data) => {
+    // The token was just signed with { user_id }; decode (no verify needed) to attribute the login.
+    recordLogin({ customerId: jwt.decode(data.otherData?.token || '')?.user_id, ip: getClientIp(req), path: req.originalUrl })
+      .catch((error) => console.error('Login tracking failed:', error.message));
     responseHandler(res, 'OK', data.otherData , { message: data.message })
   }).catch(error => {
     responseHandler(res, error?.status || 'INTERNAL_SERVER_ERROR', null, { message: error?.message, errorKey: error?.errorKey })

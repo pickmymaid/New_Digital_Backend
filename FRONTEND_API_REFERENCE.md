@@ -156,6 +156,38 @@ Admin-managed catalog of maid skills. Maid profiles store skills by **name** (`s
 | POST | `/api/v1/analytics/category-usage` | none | |
 | GET | `/api/v1/analytics/category-analytics` | JWT | SA only |
 | POST | `/api/v1/analytics/email-click-capture` | none | |
+| POST | `/api/v1/analytics/visit` | none | Website visit beacon (VisitTracker). 204; 400 invalid; 429 rate limit |
+
+## Backend1 — Traffic & Security
+
+All JWT, **SA only**. Date filters `from`/`to` = UAE days (YYYY-MM-DD). How it all works:
+[TRAFFIC_AND_SECURITY.md](TRAFFIC_AND_SECURITY.md).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/v1/admin/traffic/overview` | Totals, daily chart, channels, recent actions |
+| GET | `/api/v1/admin/traffic/my-ip` | IP the backend sees for the caller |
+| GET | `/api/v1/admin/traffic/sources` | By channel/source/medium |
+| GET | `/api/v1/admin/traffic/sources/ips` | `channel`, `source` required; paginated |
+| GET | `/api/v1/admin/traffic/campaigns` | `channel` (default Google Ads, or `all`), `network`, `device` |
+| GET | `/api/v1/admin/traffic/campaigns/:campaignId/ips` | Paginated; `(not set)` = ad clicks without a campaign id |
+| GET | `/api/v1/admin/traffic/ads/suspicious-ips` | `level` high/medium/low; scored with reasons |
+| GET | `/api/v1/admin/traffic/ads/exclusions` | Google Ads IP exclusion list; `include`, `format=txt` |
+| GET | `/api/v1/admin/traffic/visitors` | One row per browser |
+| GET | `/api/v1/admin/traffic/ip/:ip` | Full history of one IP |
+| GET | `/api/v1/admin/traffic/registrations` | `flagged`, `reviewStatus`, `channel`, `search` |
+| PATCH | `/api/v1/admin/traffic/registrations/:id/review` | `{ reviewStatus, reviewNote }` |
+| GET/PUT | `/api/v1/admin/traffic/campaign-map` | List / save `{ campaignId, name, notes }` |
+| DELETE | `/api/v1/admin/traffic/campaign-map/:campaignId` | |
+| GET | `/api/v1/admin/traffic/export/:report` | CSV (≤ 50,000 rows), audit-logged |
+| GET/POST | `/api/v1/admin/ip-blocks` | List (`status`) / block `{ value, reason, mode, expiresAt }` |
+| POST | `/api/v1/admin/ip-blocks/preview` | Impact check `{ value }` |
+| PATCH | `/api/v1/admin/ip-blocks/:id/unblock` | `{ reason }` |
+| GET | `/api/v1/admin/audit-logs` | `action`, `search` |
+
+`POST /api/v1/auth/customer/verify-otp` (Backend2) also accepts an optional `tracking`
+object, used to attribute the registration. Blocked IPs get **403** on every route of both
+backends except admin login, health checks, webhooks and requests with an admin JWT.
 
 ## Backend1 — Internal/debug
 

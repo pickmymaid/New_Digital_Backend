@@ -18,8 +18,10 @@ const mongoose = require('mongoose');
 const { connectDatabase } = require('./config/databaseConnection');
 const passport = require('./config/passportSession'); // session decode only, no OAuth strategies here
 const { setupSwagger } = require('./config/swagger');
-const { adminRoutes, jobRoutes, jobFrontendRoutes, contactRoutes, blogRoutes, maidsV2Routes, analyticsRoutes, testRoutes, skillRoutes } = require('./routes');
+const { adminRoutes, jobRoutes, jobFrontendRoutes, contactRoutes, blogRoutes, maidsV2Routes, analyticsRoutes, testRoutes, skillRoutes, trafficRoutes, ipBlockRoutes, auditLogRoutes } = require('./routes');
 const { seedDefaultSkillsService } = require('./services/skill.service');
+const { ipBlocker } = require('./middleware/ipBlocker');
+const { startIpBlockCache } = require('./utils/traffic/ipBlockCache');
 
 const app = express();
 const ONE_YEAR = 365 * 24 * 60 * 60 * 1000;
@@ -29,7 +31,10 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 app.use(logger(IS_PROD ? 'combined' : 'dev'));
 
 // TLS terminates at the Ingress; trust X-Forwarded-Proto so secure cookies can be set.
-app.set('trust proxy', 1);
+// req.ip = the client address added by the nearest TRUST_PROXY_HOPS proxies (ingress-nginx = 1).
+// The real visitor IP only reaches us once the load balancer passes it on: see k8s/README.md
+// ("Real client IPs"). Never raise this above the real number of proxies, or clients can spoof IPs.
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS) || 1);
 
 // Same cookie name + COOKIE_KEY as Backend2, so a session started there
 // is readable here too (cookie-session keeps session data in the cookie).
@@ -66,14 +71,18 @@ app.use('*/images', express.static('./public/uploads'));
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
 // server.js exits the process if this rejects (initial connect isn't retried).
-const dbReady = connectDatabase().then(() =>
-  seedDefaultSkillsService().catch((error) => console.error('Skill seeding failed:', error.message))
-);
+const dbReady = connectDatabase().then(() => {
+  startIpBlockCache();
+  return seedDefaultSkillsService().catch((error) => console.error('Skill seeding failed:', error.message));
+});
 
 app.use(cors({
   origin: true,
   credentials: true,
 }));
+
+// After CORS so the website can read the 403 body; before every route.
+app.use(ipBlocker);
 
 app.get('/', (req, res) => res.send('Pickmymaid Backend1 (admin/maids/blog/contact/analytics)'));
 app.get('/health', (req, res) => res.status(200).send({ status: 'ok', service: 'backend1' }));
@@ -84,6 +93,10 @@ app.get('/ready', (req, res) => {
   res.status(ready ? 200 : 503).send({ status: ready ? 'ready' : 'db-unavailable', service: 'backend1' });
 });
 
+// Traffic & Security — mounted before adminRoutes so its paths never fall into an admin route.
+app.use('/api/v1/admin/traffic', trafficRoutes);
+app.use('/api/v1/admin/ip-blocks', ipBlockRoutes);
+app.use('/api/v1/admin/audit-logs', auditLogRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/job', jobRoutes);
 app.use('/api/v1/jobfrontend', jobFrontendRoutes);

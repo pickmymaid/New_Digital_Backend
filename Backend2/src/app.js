@@ -20,6 +20,8 @@ const { fixCustomerAccountIdIndex } = require('./migrations/customerAccountIdInd
 require('./config/passport'); // registers Google/Facebook/Apple/Local strategies (auth) + serialize/deserialize (shared by payment routes too)
 const { authRoutes, authRoutesV2, paymentRoutes, paymentV2Routes, internalRoutes, couponRoutes } = require('./routes');
 const { seedDefaultCouponService } = require('./services/coupon.service');
+const { ipBlocker } = require('./middleware/ipBlocker');
+const { startIpBlockCache } = require('./utils/traffic/ipBlockCache');
 
 const app = express();
 const ONE_YEAR = 365 * 24 * 60 * 60 * 1000;
@@ -29,7 +31,9 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 app.use(logger(IS_PROD ? 'combined' : 'dev'));
 
 // TLS terminates at the Ingress; trust X-Forwarded-Proto so secure cookies can be set.
-app.set('trust proxy', 1);
+// req.ip = client address added by the nearest TRUST_PROXY_HOPS proxies (ingress-nginx = 1).
+// See k8s/README.md "Real client IPs". Never set it higher than the real proxy count.
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS) || 1);
 
 // Same cookie name + COOKIE_KEY as Backend1, so a session cookie set by
 // this service's /api/v2/auth/local (or OAuth) login is readable there too.
@@ -68,7 +72,11 @@ app.use(cors({
 }));
 
 // server.js exits the process if this rejects (initial connect isn't retried).
+// Blocked IPs get 403 before any auth/payment route (admin login, webhooks and admins are exempt).
+app.use(ipBlocker);
+
 const dbReady = connectDatabase().then(() => {
+  startIpBlockCache();
   fixCustomerAccountIdIndex().catch((error) => console.error('customers.account_id index fix failed:', error.message));
   seedDefaultCouponService().catch((error) => console.error('Coupon seeding failed:', error.message));
 });
