@@ -11,7 +11,7 @@ Three codebases are involved:
 | Website | `pick_frontend/pmm` | Sends a visit beacon per page; sends `tracking` with registration |
 | Backend1 | `Backend1/` | Stores visits, serves every admin report, manages blocks and the audit log |
 | Backend2 | `Backend2/` | Records registrations and logins with their IP |
-| Admin panel | `New_Dashboard_Pick` → Traffic & Security (SA only) | The 9 pages below |
+| Admin panel | `New_Dashboard_Pick` → Traffic & Security (SA and Marketing) | The 9 pages below |
 
 Both backends share one MongoDB and enforce IP blocks on every request.
 
@@ -82,7 +82,7 @@ The first touch is kept too.
 
 ## 2. The admin pages
 
-All pages share one date range (UAE calendar days, max 366 days) and are Super Admin only.
+All pages share one date range (UAE calendar days, max 366 days) and are open to Super Admin and Marketing.
 
 | Page | What it shows | API |
 |---|---|---|

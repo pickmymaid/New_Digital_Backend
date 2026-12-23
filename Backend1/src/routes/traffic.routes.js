@@ -3,8 +3,8 @@ const c = require('../controllers/traffic.controller');
 const { validateJwtToken } = require('../middleware/jwtValidator');
 const { roleValidator } = require('../middleware/roleValidator');
 
-// Traffic & Security admin APIs — Super Admin (SA) only, like the dashboard nav.
-const superAdmin = [validateJwtToken, roleValidator(['SA'])];
+// Traffic & Security admin APIs — Super Admin (SA) and Marketing, like the dashboard nav.
+const trafficAccess = [validateJwtToken, roleValidator(['SA', 'Marketing'])];
 
 /**
  * @openapi
@@ -36,7 +36,7 @@ const superAdmin = [validateJwtToken, roleValidator(['SA'])];
  */
 
 const traffic = express.Router();
-traffic.use(superAdmin);
+traffic.use(trafficAccess);
 
 /**
  * @openapi
@@ -321,7 +321,7 @@ traffic.delete('/campaign-map/:campaignId', c.deleteCampaignName);
 traffic.get('/export/:report', c.exportCsv);
 
 const ipBlocks = express.Router();
-ipBlocks.use(superAdmin);
+ipBlocks.use(trafficAccess);
 
 /**
  * @openapi
@@ -399,7 +399,7 @@ ipBlocks.post('/preview', c.previewIpBlock);
 ipBlocks.patch('/:id/unblock', c.unblockIp);
 
 const auditLogs = express.Router();
-auditLogs.use(superAdmin);
+auditLogs.use(trafficAccess);
 
 /**
  * @openapi
