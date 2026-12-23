@@ -1,4 +1,4 @@
-# Safety net for N-Genius payments: every 5 minutes, asks Backend2 to check
+# Safety net for N-Genius payments: every minute, asks Backend2 to check
 # orders from the last 48 hours that are still unconfirmed and activate the
 # ones N-Genius says were paid (webhook missed, customer closed the tab or
 # lost their session on the way back). Runs once cluster-wide, like the
@@ -10,7 +10,7 @@ metadata:
   name: backend2-reconcile-payments
   namespace: pickmymaid
 spec:
-  schedule: "*/5 * * * *"
+  schedule: "* * * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 3

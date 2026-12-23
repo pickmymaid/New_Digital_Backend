@@ -40,7 +40,7 @@ router.post('/expire-subscriptions', internalAuth, async (req, res) => {
   }
 });
 
-// Triggered every few minutes by the K8s CronJob in
+// Triggered every minute by the K8s CronJob in
 // k8s/06-backend2-reconcile-payments.yaml. Activates N-Genius orders that
 // were paid but never confirmed (webhook missed, customer closed the tab).
 // Safe to run alongside the webhook and return page: each order is
