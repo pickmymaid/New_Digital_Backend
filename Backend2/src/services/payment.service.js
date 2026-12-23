@@ -31,7 +31,7 @@ const generatePaymentTokenService = (body) => {
         amount = 495;
         expiryDate.setMonth(expiryDate.getMonth() + 2);
       } else if (body.type === 2) {
-        amount = 899;
+        amount = 999;
         expiryDate.setMonth(expiryDate.getMonth() + 1);
       }
       console.log(expiryDate,'entered')
